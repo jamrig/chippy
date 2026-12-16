@@ -102,6 +102,13 @@ func setMem(t *testing.T, c *CPU, pos uint16, val byte) {
 	require.NoError(t, c.memory.Set(pos, val), "setup: memory.Set(%#04x)", pos)
 }
 
+func wantMem(t *testing.T, c *CPU, pos uint16, want byte) {
+	t.Helper()
+	got, err := c.memory.Get(pos)
+	require.NoError(t, err, "memory.Get(%#04x)", pos)
+	assert.Equal(t, want, got, "mem[%#04x]", pos)
+}
+
 // setF000Pair places a double-wide F000 NNNN instruction at PC, so skip
 // tests can verify that skips jump over the entire 4-byte pair.
 func setF000Pair(t *testing.T, c *CPU) {
@@ -184,6 +191,103 @@ func TestExecute(t *testing.T) {
 			wantErr: true,
 		},
 
+		// --- 00Cx/00Dx/00FB/00FC: scrolling (S-CHIP 1.1+, 00DN: XO only) ---
+
+		{
+			name:    "00CN scrolls the display down by N logical pixels",
+			op:      0x00C2,
+			variant: VariantSuperChip,
+			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 5, 1) },
+			check: func(t *testing.T, c *CPU) {
+				wantPixel(t, c, 10, 7, 1)
+				wantPixel(t, c, 10, 5, 0)
+			},
+		},
+		{
+			name:    "00DN scrolls the display up on XO-CHIP",
+			op:      0x00D2,
+			variant: VariantXOChip,
+			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 5, 1) },
+			check: func(t *testing.T, c *CPU) {
+				wantPixel(t, c, 10, 3, 1)
+				wantPixel(t, c, 10, 5, 0)
+			},
+		},
+		{
+			name:    "00FB scrolls the display right by 4 logical pixels",
+			op:      0x00FB,
+			variant: VariantSuperChip,
+			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 5, 1) },
+			check: func(t *testing.T, c *CPU) {
+				wantPixel(t, c, 14, 5, 1)
+				wantPixel(t, c, 10, 5, 0)
+			},
+		},
+		{
+			name:    "00FC scrolls the display left by 4 logical pixels",
+			op:      0x00FC,
+			variant: VariantSuperChip,
+			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 5, 1) },
+			check: func(t *testing.T, c *CPU) {
+				wantPixel(t, c, 6, 5, 1)
+				wantPixel(t, c, 10, 5, 0)
+			},
+		},
+		{
+			name:    "00FB scrolls by 4 physical pixels in hires",
+			op:      0x00FB,
+			variant: VariantSuperChip,
+			setup: func(t *testing.T, c *CPU) {
+				c.display.Hires = true
+				setPixel(t, c, 70, 5, 1)
+			},
+			check: func(t *testing.T, c *CPU) {
+				wantPixel(t, c, 74, 5, 1)
+				wantPixel(t, c, 70, 5, 0)
+			},
+		},
+		{
+			name:    "00DN scrolling moves content off the screen without wrapping",
+			op:      0x00D2,
+			variant: VariantXOChip,
+			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 1, 1) },
+			check: func(t *testing.T, c *CPU) {
+				wantPixel(t, c, 10, 0, 0) // scrolled past the top, gone
+			},
+		},
+		{
+			name:    "00CN scroll is not valid on VIP",
+			op:      0x00C2,
+			variant: VariantVipChip8,
+			wantErr: true,
+		},
+		{
+			name:    "00DN scroll up works on S-CHIP too (no XO gate — same machinery as 00CN)",
+			op:      0x00D2,
+			variant: VariantSuperChip,
+			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 5, 1) },
+			check: func(t *testing.T, c *CPU) {
+				wantPixel(t, c, 10, 3, 1)
+				wantPixel(t, c, 10, 5, 0)
+			},
+		},
+		{
+			name:    "00FD EXIT halts the interpreter",
+			op:      0x00FD,
+			variant: VariantSuperChip,
+			check: func(t *testing.T, c *CPU) {
+				assert.True(t, c.Halted)
+			},
+		},
+		{
+			name:    "00FD EXIT is valid even on VIP (no gate — it needs no resources)",
+			op:      0x00FD,
+			variant: VariantVipChip8,
+			check: func(t *testing.T, c *CPU) {
+				assert.True(t, c.Halted)
+			},
+		},
+
 		// --- 1xxx, 2xxx: jumps and calls ---
 
 		{
@@ -264,6 +368,71 @@ func TestExecute(t *testing.T) {
 			name:    "5XY1 is not a valid instruction",
 			op:      0x5291,
 			wantErr: true,
+		},
+
+		// --- 5XY2/5XY3: register range save/load (XO-CHIP) ---
+
+		{
+			name: "5XY2 STOR saves VX-VY to memory in ascending order",
+			op:   0x5242, // X=2, Y=4
+			setup: func(t *testing.T, c *CPU) {
+				c.V[2] = 0x11
+				c.V[3] = 0x22
+				c.V[4] = 0x33
+				c.I = 0x400
+			},
+			check: func(t *testing.T, c *CPU) {
+				wantMem(t, c, 0x400, 0x11)
+				wantMem(t, c, 0x401, 0x22)
+				wantMem(t, c, 0x402, 0x33)
+				assert.Equal(t, uint16(0x400), c.I, "I must not move")
+			},
+		},
+		{
+			name: "5XY2 STOR saves descending when X > Y",
+			op:   0x5422, // X=4, Y=2
+			setup: func(t *testing.T, c *CPU) {
+				c.V[2] = 0x11
+				c.V[3] = 0x22
+				c.V[4] = 0x33
+				c.I = 0x400
+			},
+			check: func(t *testing.T, c *CPU) {
+				wantMem(t, c, 0x400, 0x33) // V4 first
+				wantMem(t, c, 0x401, 0x22)
+				wantMem(t, c, 0x402, 0x11)
+			},
+		},
+		{
+			name: "5XY3 LOAD fills VX-VY from memory in ascending order",
+			op:   0x5242,
+			setup: func(t *testing.T, c *CPU) {
+				c.I = 0x400
+				setMem(t, c, 0x400, 0x11)
+				setMem(t, c, 0x401, 0x22)
+				setMem(t, c, 0x402, 0x33)
+			},
+			check: func(t *testing.T, c *CPU) {
+				wantReg(t, c, 2, 0x11)
+				wantReg(t, c, 3, 0x22)
+				wantReg(t, c, 4, 0x33)
+				assert.Equal(t, uint16(0x400), c.I, "I must not move")
+			},
+		},
+		{
+			name: "5XY3 LOAD fills descending when X > Y",
+			op:   0x5422,
+			setup: func(t *testing.T, c *CPU) {
+				c.I = 0x400
+				setMem(t, c, 0x400, 0x11)
+				setMem(t, c, 0x401, 0x22)
+				setMem(t, c, 0x402, 0x33)
+			},
+			check: func(t *testing.T, c *CPU) {
+				wantReg(t, c, 4, 0x11) // V4 = mem[I+0]
+				wantReg(t, c, 3, 0x22)
+				wantReg(t, c, 2, 0x33)
+			},
 		},
 		{
 			name: "9XY0 SNE skips when VX != VY",
@@ -1141,6 +1310,125 @@ func TestExecute(t *testing.T) {
 				assert.Equal(t, uint16(0), c.I)
 				wantPC(t, c, 0x200)
 			},
+		},
+
+		// --- FN01: plane select (Dualplane, XO-CHIP) ---
+
+		{
+			name:    "FN01 PLANE selects a single drawing plane",
+			op:      0xF201, // X=2 -> plane 2
+			variant: VariantXOChip,
+			check: func(t *testing.T, c *CPU) {
+				assert.Equal(t, byte(2), c.display.Plane)
+			},
+		},
+		{
+			name:    "FN01 PLANE selects both planes with mask 3",
+			op:      0xF301, // X=3 -> planes 1+2
+			variant: VariantXOChip,
+			check: func(t *testing.T, c *CPU) {
+				assert.Equal(t, byte(3), c.display.Plane)
+			},
+		},
+		{
+			name:    "FN01 PLANE is not valid on VIP",
+			op:      0xF101,
+			variant: VariantVipChip8,
+			wantErr: true,
+		},
+
+		// --- F002/FX3A: audio (XO-CHIP) ---
+
+		{
+			name:    "F002 AUDIO loads the 16-byte pattern from I",
+			op:      0xF002,
+			variant: VariantXOChip,
+			setup: func(t *testing.T, c *CPU) {
+				c.I = 0x400
+				for i := range 16 {
+					setMem(t, c, 0x400+uint16(i), byte(i+1))
+				}
+			},
+			check: func(t *testing.T, c *CPU) {
+				for i := range 16 {
+					assert.Equal(t, byte(i+1), c.Pattern[i], "pattern[%d]", i)
+				}
+			},
+		},
+		{
+			name:    "F002 AUDIO is not valid on VIP",
+			op:      0xF002,
+			variant: VariantVipChip8,
+			wantErr: true,
+		},
+		{
+			name:    "FX3A PITCH sets the pitch register from VX",
+			op:      0xF3A0, // X=3
+			variant: VariantXOChip,
+			setup:   func(t *testing.T, c *CPU) { c.V[3] = 100 },
+			check: func(t *testing.T, c *CPU) {
+				assert.Equal(t, byte(100), c.Pitch)
+			},
+		},
+		{
+			name:    "FX3A PITCH is not valid on VIP",
+			op:      0xF3A0,
+			variant: VariantVipChip8,
+			wantErr: true,
+		},
+
+		// --- FX75/FX85: persistent flag registers (S-CHIP+) ---
+
+		{
+			name:    "FX75 STOR FLAGS saves V0-VX to the flag store",
+			op:      0xF275, // X=2
+			variant: VariantSuperChip,
+			setup: func(t *testing.T, c *CPU) {
+				c.V[0] = 0x11
+				c.V[1] = 0x22
+				c.V[2] = 0x33
+			},
+			check: func(t *testing.T, c *CPU) {
+				assert.Equal(t, byte(0x11), c.Flags[0])
+				assert.Equal(t, byte(0x22), c.Flags[1])
+				assert.Equal(t, byte(0x33), c.Flags[2])
+			},
+		},
+		{
+			name:    "FX85 LOAD FLAGS restores V0-VX from the flag store",
+			op:      0xF285,
+			variant: VariantSuperChip,
+			setup: func(t *testing.T, c *CPU) {
+				c.Flags[0] = 0x11
+				c.Flags[1] = 0x22
+				c.Flags[2] = 0x33
+			},
+			check: func(t *testing.T, c *CPU) {
+				wantReg(t, c, 0, 0x11)
+				wantReg(t, c, 1, 0x22)
+				wantReg(t, c, 2, 0x33)
+			},
+		},
+		{
+			name:    "FX75 STOR FLAGS saves all 16 registers on XO-CHIP",
+			op:      0xFF75, // X=15
+			variant: VariantXOChip,
+			setup:   func(t *testing.T, c *CPU) { c.V[15] = 0x99 },
+			check: func(t *testing.T, c *CPU) {
+				assert.Equal(t, byte(0x99), c.Flags[15])
+			},
+		},
+		{
+			name:    "FX75 STOR FLAGS is not valid on VIP",
+			op:      0xF275,
+			variant: VariantVipChip8,
+			wantErr: true,
+		},
+		{
+			name:    "FX85 LOAD FLAGS is not valid on VIP",
+			op:      0xF285,
+			variant: VariantVipChip8,
+			wantErr: true,
 		},
 		{
 			name: "FX33 LD B stores the BCD digits of VX at I",

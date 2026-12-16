@@ -11,11 +11,31 @@ func (c *CPU) Execute(op uint16) error {
 
 	switch op & 0xF000 {
 	case 0x0000:
+		switch op & 0x00F0 {
+		case 0x00C0:
+			if c.cfg.Scrolling {
+				return c.opScrollDown(n)
+			}
+		case 0x00D0:
+			if c.cfg.Scrolling {
+				return c.opScrollUp(n)
+			}
+		}
 		switch op & 0x0FFF {
 		case 0x00E0:
 			return c.opCls()
 		case 0x00EE:
 			return c.opRet()
+		case 0x00FB:
+			if c.cfg.Scrolling {
+				return c.opScrollRight()
+			}
+		case 0x00FC:
+			if c.cfg.Scrolling {
+				return c.opScrollLeft()
+			}
+		case 0x00FD:
+			return c.opExit()
 		case 0x00FE:
 			if c.cfg.HiResCapable {
 				return c.opHiresOff()
@@ -39,6 +59,14 @@ func (c *CPU) Execute(op uint16) error {
 		switch op & 0x000F {
 		case 0x0000:
 			return c.opSeVxVy(x, y)
+		case 0x0002:
+			if c.cfg.TwoBitColorDepth {
+				return c.opStorRange(x, y)
+			}
+		case 0x0003:
+			if c.cfg.TwoBitColorDepth {
+				return c.opLoadRange(x, y)
+			}
 		}
 	case 0x6000:
 		return c.opLdVxByte(x, nn)
@@ -87,6 +115,14 @@ func (c *CPU) Execute(op uint16) error {
 		}
 	case 0xF000:
 		switch op & 0x00FF {
+		case 0x0001:
+			if c.cfg.Dualplane {
+				return c.opSelectPlane(n)
+			}
+		case 0x0002:
+			if c.cfg.CustomWaveforms {
+				return c.opAudioPattern()
+			}
 		case 0x0007:
 			return c.opLdVxDelay(x)
 		case 0x000A:
@@ -105,10 +141,22 @@ func (c *CPU) Execute(op uint16) error {
 			}
 		case 0x0033:
 			return c.opLdBcdVx(x)
+		case 0x003A:
+			if c.cfg.PitchControl {
+				return c.opSetPitch(x)
+			}
 		case 0x0055:
 			return c.opLdMemVx(x)
 		case 0x0065:
 			return c.opLdVxMem(x)
+		case 0x0075:
+			if c.cfg.FlagRegisters {
+				return c.opStorFlags(x)
+			}
+		case 0x0085:
+			if c.cfg.FlagRegisters {
+				return c.opLoadFlags(x)
+			}
 		}
 
 		if c.cfg.LongIRegister && op == 0xF000 {
@@ -145,6 +193,14 @@ func (c *CPU) skipIf(cond bool) {
 	c.PC += 2
 }
 
+func (c *CPU) opScrollDown(n byte) error {
+	return nil
+}
+
+func (c *CPU) opScrollUp(n byte) error {
+	return nil
+}
+
 func (c *CPU) opCls() error {
 	c.display.Clear()
 	return nil
@@ -159,6 +215,19 @@ func (c *CPU) opRet() error {
 
 	c.PC = val
 
+	return nil
+}
+
+func (c *CPU) opScrollRight() error {
+	return nil
+}
+
+func (c *CPU) opScrollLeft() error {
+	return nil
+}
+
+func (c *CPU) opExit() error {
+	c.Halted = true
 	return nil
 }
 
@@ -205,6 +274,14 @@ func (c *CPU) opSneVxByte(x, nn byte) error {
 func (c *CPU) opSeVxVy(x, y byte) error {
 	c.skipIf(c.V[x] == c.V[y])
 
+	return nil
+}
+
+func (c *CPU) opStorRange(x, y byte) error {
+	return nil
+}
+
+func (c *CPU) opLoadRange(x, y byte) error {
 	return nil
 }
 
@@ -380,6 +457,14 @@ func (c *CPU) opSknp(x byte) error {
 	return nil
 }
 
+func (c *CPU) opSelectPlane(n byte) error {
+	return nil
+}
+
+func (c *CPU) opAudioPattern() error {
+	return nil
+}
+
 func (c *CPU) opLdVxDelay(x byte) error {
 	c.V[x] = c.DT
 
@@ -435,6 +520,10 @@ func (c *CPU) opLdBcdVx(x byte) error {
 	return c.memory.Set(c.I+2, v%10)
 }
 
+func (c *CPU) opSetPitch(x byte) error {
+	return nil
+}
+
 func (c *CPU) opLdMemVx(x byte) error {
 	for i := 0; i <= int(x); i++ {
 		if err := c.memory.Set(c.I+uint16(i), c.V[i]); err != nil {
@@ -462,6 +551,22 @@ func (c *CPU) opLdVxMem(x byte) error {
 
 	if c.cfg.Quirks.MemoryIncrement {
 		c.I += uint16(x) + 1
+	}
+
+	return nil
+}
+
+func (c *CPU) opStorFlags(x byte) error {
+	for i := range x {
+		c.Flags[i] = c.V[i]
+	}
+
+	return nil
+}
+
+func (c *CPU) opLoadFlags(x byte) error {
+	for i := range x {
+		c.V[i] = c.Flags[i]
 	}
 
 	return nil

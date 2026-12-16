@@ -2,11 +2,12 @@ package emulator
 
 type CPU struct {
 	// registers
-	V  [16]byte
-	I  uint16
-	PC uint16
-	DT byte
-	ST byte
+	V     [16]byte
+	I     uint16
+	PC    uint16
+	DT    byte
+	ST    byte
+	Flags [16]byte
 	// subsystems
 	memory  *Memory
 	stack   *Stack
@@ -14,8 +15,12 @@ type CPU struct {
 	// input
 	Keys    [16]bool
 	WaitKey *byte
+	// audio
+	Pattern [16]byte
+	Pitch   byte
 	// config
-	cfg *Config
+	cfg    *Config
+	Halted bool
 }
 
 func NewCPU(
@@ -25,6 +30,7 @@ func NewCPU(
 		stack:   stack,
 		display: display,
 		cfg:     cfg,
+		Pitch:   64,
 	}
 }
 

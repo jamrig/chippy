@@ -8,6 +8,7 @@ const displayHeight = 64
 type Display struct {
 	Pixels [displayHeight][displayWidth]byte
 	Hires  bool
+	Plane  uint
 	cfg    *Config
 }
 
@@ -15,6 +16,7 @@ func NewDisplay(cfg *Config) *Display {
 	return &Display{
 		Pixels: [displayHeight][displayWidth]byte{},
 		Hires:  false,
+		Plane:  1,
 		cfg:    cfg,
 	}
 }
