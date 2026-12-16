@@ -12,7 +12,7 @@ type Stack struct {
 
 func NewStack() *Stack {
 	return &Stack{
-		data: make([]uint16, 1),
+		data: make([]uint16, 0),
 	}
 }
 
