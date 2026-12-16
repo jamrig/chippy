@@ -1363,7 +1363,7 @@ func TestExecute(t *testing.T) {
 		},
 		{
 			name:    "FX3A PITCH sets the pitch register from VX",
-			op:      0xF3A0, // X=3
+			op:      0xF33A, // X=3
 			variant: VariantXOChip,
 			setup:   func(t *testing.T, c *CPU) { c.V[3] = 100 },
 			check: func(t *testing.T, c *CPU) {
@@ -1372,7 +1372,7 @@ func TestExecute(t *testing.T) {
 		},
 		{
 			name:    "FX3A PITCH is not valid on VIP",
-			op:      0xF3A0,
+			op:      0xF33A,
 			variant: VariantVipChip8,
 			wantErr: true,
 		},

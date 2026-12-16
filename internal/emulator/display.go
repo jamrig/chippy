@@ -8,7 +8,7 @@ const displayHeight = 64
 type Display struct {
 	Pixels [displayHeight][displayWidth]byte
 	Hires  bool
-	Plane  uint
+	Plane  byte
 	cfg    *Config
 }
 

@@ -1,6 +1,8 @@
 package emulator
 
-import "math/rand/v2"
+import (
+	"math/rand/v2"
+)
 
 func (c *CPU) Execute(op uint16) error {
 	x := byte(op & 0x0F00 >> 8)
@@ -117,7 +119,7 @@ func (c *CPU) Execute(op uint16) error {
 		switch op & 0x00FF {
 		case 0x0001:
 			if c.cfg.Dualplane {
-				return c.opSelectPlane(n)
+				return c.opSelectPlane(x)
 			}
 		case 0x0002:
 			if c.cfg.CustomWaveforms {
@@ -457,11 +459,21 @@ func (c *CPU) opSknp(x byte) error {
 	return nil
 }
 
-func (c *CPU) opSelectPlane(n byte) error {
+func (c *CPU) opSelectPlane(x byte) error {
+	c.display.Plane = x
 	return nil
 }
 
 func (c *CPU) opAudioPattern() error {
+	for i := range 16 {
+		b, err := c.memory.Get(c.I + uint16(i))
+		if err != nil {
+			return err
+		}
+
+		c.Pattern[i] = b
+	}
+
 	return nil
 }
 
@@ -521,6 +533,7 @@ func (c *CPU) opLdBcdVx(x byte) error {
 }
 
 func (c *CPU) opSetPitch(x byte) error {
+	c.Pitch = c.V[x]
 	return nil
 }
 
@@ -557,7 +570,7 @@ func (c *CPU) opLdVxMem(x byte) error {
 }
 
 func (c *CPU) opStorFlags(x byte) error {
-	for i := range x {
+	for i := range x + 1 {
 		c.Flags[i] = c.V[i]
 	}
 
@@ -565,7 +578,7 @@ func (c *CPU) opStorFlags(x byte) error {
 }
 
 func (c *CPU) opLoadFlags(x byte) error {
-	for i := range x {
+	for i := range x + 1 {
 		c.V[i] = c.Flags[i]
 	}
 
