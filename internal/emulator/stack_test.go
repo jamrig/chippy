@@ -8,6 +8,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func newTestStack(depth uint) *Stack {
+	return NewStack(&Config{StackDepth: depth})
+}
+
 func pushAll(t *testing.T, s *Stack, vals ...uint16) {
 	t.Helper()
 	for i, val := range vals {
@@ -27,7 +31,7 @@ func TestStackPushPop(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := NewStack()
+			s := newTestStack(16)
 			pushAll(t, s, tt.push...)
 
 			for i, want := range slices.Backward(tt.push) {
@@ -62,7 +66,7 @@ func TestStackPopUnderflow(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := NewStack()
+			s := newTestStack(16)
 			tt.ready(t, s)
 
 			_, err := s.Pop()
@@ -73,7 +77,7 @@ func TestStackPopUnderflow(t *testing.T) {
 
 func TestStackPeek(t *testing.T) {
 	t.Run("returns the top value without removing it", func(t *testing.T) {
-		s := NewStack()
+		s := newTestStack(16)
 		pushAll(t, s, 0x0234)
 
 		for range 2 { // peeking twice must not consume the value
@@ -88,7 +92,7 @@ func TestStackPeek(t *testing.T) {
 	})
 
 	t.Run("underflows on an empty stack", func(t *testing.T) {
-		s := NewStack()
+		s := newTestStack(16)
 
 		_, err := s.Peek()
 		assert.ErrorIs(t, err, ErrStackUnderflow)
@@ -96,25 +100,37 @@ func TestStackPeek(t *testing.T) {
 }
 
 func TestStackOverflow(t *testing.T) {
-	s := NewStack()
-
-	pushed := make([]uint16, stackDepth)
-	for i := range pushed {
-		pushed[i] = uint16(i)
+	tests := []struct {
+		name  string
+		depth uint
+	}{
+		{name: "VIP depth of 12", depth: 12},
+		{name: "S-CHIP depth of 16", depth: 16},
 	}
-	pushAll(t, s, pushed...)
 
-	err := s.Push(0xFFFF)
-	assert.ErrorIs(t, err, ErrStackOverflow)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newTestStack(tt.depth)
 
-	// the failed push must leave the stack intact
-	got, err := s.Peek()
-	require.NoError(t, err)
-	assert.Equal(t, pushed[stackDepth-1], got)
+			pushed := make([]uint16, tt.depth)
+			for i := range pushed {
+				pushed[i] = uint16(i)
+			}
+			pushAll(t, s, pushed...)
 
-	for i, want := range slices.Backward(pushed) {
-		got, err := s.Pop()
-		require.NoError(t, err, "Pop() %d after overflow", i)
-		assert.Equal(t, want, got, "Pop() %d after overflow", i)
+			err := s.Push(0xFFFF)
+			assert.ErrorIs(t, err, ErrStackOverflow)
+
+			// the failed push must leave the stack intact
+			got, err := s.Peek()
+			require.NoError(t, err)
+			assert.Equal(t, pushed[tt.depth-1], got)
+
+			for i, want := range slices.Backward(pushed) {
+				got, err := s.Pop()
+				require.NoError(t, err, "Pop() %d after overflow", i)
+				assert.Equal(t, want, got, "Pop() %d after overflow", i)
+			}
+		})
 	}
 }

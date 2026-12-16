@@ -4,20 +4,20 @@ import (
 	"fmt"
 )
 
-const stackDepth = 16
-
 type Stack struct {
-	data []uint16
+	depth int
+	data  []uint16
 }
 
-func NewStack() *Stack {
+func NewStack(cfg *Config) *Stack {
 	return &Stack{
-		data: make([]uint16, 0),
+		depth: int(cfg.StackDepth),
+		data:  make([]uint16, 0),
 	}
 }
 
 func (s *Stack) Push(val uint16) error {
-	if len(s.data) >= stackDepth {
+	if len(s.data) >= s.depth {
 		return fmt.Errorf("stack: %w", ErrStackOverflow)
 	}
 
