@@ -13,8 +13,8 @@ var (
 )
 
 type OutOfBoundsError struct {
-	Pos  uint
-	Size uint
+	Pos  uint16
+	Size int
 }
 
 func (e *OutOfBoundsError) Error() string {
