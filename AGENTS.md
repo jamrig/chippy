@@ -13,3 +13,7 @@ Instructions for AI coding agents working in this repository.
 - Ensure the tests are clean and readable.
 - Ensure they are properly named.
 - Ensure they follow idiomatic Go.
+- Prefer testify constructs.
+
+## Go
+- We are using go 1.27.5, use modern constructs when available.
