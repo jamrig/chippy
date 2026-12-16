@@ -125,3 +125,55 @@ func TestMemoryExtendedCoversFullAddressSpace(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, byte(0), val)
 }
+
+func TestMemoryGetLong(t *testing.T) {
+	t.Run("reads two bytes as a big-endian word", func(t *testing.T) {
+		m := emulator.NewMemory(&emulator.Config{})
+		require.NoError(t, m.Set(0x100, 0x12))
+		require.NoError(t, m.Set(0x101, 0x34))
+
+		val, err := m.GetLong(0x100)
+		require.NoError(t, err)
+		assert.Equal(t, uint16(0x1234), val)
+	})
+
+	t.Run("reads zero from fresh memory", func(t *testing.T) {
+		m := emulator.NewMemory(&emulator.Config{})
+
+		val, err := m.GetLong(0x200)
+		require.NoError(t, err)
+		assert.Equal(t, uint16(0), val)
+	})
+
+	t.Run("reads the last full word at the end of extended memory", func(t *testing.T) {
+		m := emulator.NewMemory(&emulator.Config{ExtendedMemory: true})
+		require.NoError(t, m.Set(0xFFFE, 0xAB))
+		require.NoError(t, m.Set(0xFFFF, 0xCD))
+
+		val, err := m.GetLong(0xFFFE)
+		require.NoError(t, err)
+		assert.Equal(t, uint16(0xABCD), val)
+	})
+
+	t.Run("errors when the high byte is out of bounds", func(t *testing.T) {
+		m := emulator.NewMemory(&emulator.Config{}) // 4KB
+
+		_, err := m.GetLong(4096)
+		assert.ErrorIs(t, err, emulator.ErrOutOfBounds)
+	})
+
+	t.Run("errors when the low byte is out of bounds", func(t *testing.T) {
+		m := emulator.NewMemory(&emulator.Config{}) // 4KB
+
+		_, err := m.GetLong(4095) // high byte at 4095 is valid, low byte at 4096 is not
+		assert.ErrorIs(t, err, emulator.ErrOutOfBounds)
+	})
+
+	t.Run("errors when the low byte would wrap past the end of memory", func(t *testing.T) {
+		m := emulator.NewMemory(&emulator.Config{ExtendedMemory: true})
+
+		// pos+1 must not silently wrap 0xFFFF -> 0x0000 and read address 0
+		_, err := m.GetLong(0xFFFF)
+		assert.ErrorIs(t, err, emulator.ErrOutOfBounds)
+	})
+}
