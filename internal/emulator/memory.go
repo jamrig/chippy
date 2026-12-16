@@ -26,7 +26,7 @@ func (m *Memory) GetSize() uint {
 
 func (m *Memory) checkBounds(pos uint) error {
 	if pos >= m.size {
-		return fmt.Errorf("invalid memory position: %d", pos)
+		return fmt.Errorf("memory: %w", &OutOfBoundsError{Pos: pos, Size: m.size})
 	}
 
 	return nil
