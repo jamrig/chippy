@@ -124,3 +124,39 @@ func (d *Display) DrawSprite(x, y int, data []byte, width int) bool {
 
 	return collided
 }
+
+func (d *Display) ScrollDown(n int) {
+	for y := displayHeight - 1; y >= n; y-- {
+		copy(d.Pixels[y][:], d.Pixels[y-n][:])
+	}
+
+	for y := range n {
+		clear(d.Pixels[y][:])
+	}
+}
+
+func (d *Display) ScrollUp(n int) {
+	for y := range displayHeight - n {
+		copy(d.Pixels[y][:], d.Pixels[y+n][:])
+	}
+
+	for y := displayHeight - n; y < displayHeight; y++ {
+		clear(d.Pixels[y][:])
+	}
+}
+
+func (d *Display) ScrollRight(n int) {
+	for y := range displayHeight {
+		row := d.Pixels[y][:]
+		copy(row[n:], row[:displayWidth-n])
+		clear(row[:n])
+	}
+}
+
+func (d *Display) ScrollLeft(n int) {
+	for y := range displayHeight {
+		row := d.Pixels[y][:]
+		copy(row, row[n:])
+		clear(row[displayWidth-n:])
+	}
+}

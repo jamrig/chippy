@@ -194,12 +194,12 @@ func TestExecute(t *testing.T) {
 		// --- 00Cx/00Dx/00FB/00FC: scrolling (S-CHIP 1.1+, 00DN: XO only) ---
 
 		{
-			name:    "00CN scrolls the display down by N logical pixels",
+			name:    "00CN scrolls the display down by N pixels",
 			op:      0x00C2,
 			variant: VariantSuperChip,
 			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 5, 1) },
 			check: func(t *testing.T, c *CPU) {
-				wantPixel(t, c, 10, 7, 1)
+				wantPixel(t, c, 10, 6, 1) // 2 physical = 1 logical row (half-pixel scroll)
 				wantPixel(t, c, 10, 5, 0)
 			},
 		},
@@ -209,32 +209,32 @@ func TestExecute(t *testing.T) {
 			variant: VariantXOChip,
 			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 5, 1) },
 			check: func(t *testing.T, c *CPU) {
-				wantPixel(t, c, 10, 3, 1)
+				wantPixel(t, c, 10, 4, 1)
 				wantPixel(t, c, 10, 5, 0)
 			},
 		},
 		{
-			name:    "00FB scrolls the display right by 4 logical pixels",
+			name:    "00FB scrolls the display right by 4 pixels",
 			op:      0x00FB,
 			variant: VariantSuperChip,
 			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 5, 1) },
 			check: func(t *testing.T, c *CPU) {
-				wantPixel(t, c, 14, 5, 1)
+				wantPixel(t, c, 12, 5, 1) // 4 physical = 2 logical columns
 				wantPixel(t, c, 10, 5, 0)
 			},
 		},
 		{
-			name:    "00FC scrolls the display left by 4 logical pixels",
+			name:    "00FC scrolls the display left by 4 pixels",
 			op:      0x00FC,
 			variant: VariantSuperChip,
 			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 5, 1) },
 			check: func(t *testing.T, c *CPU) {
-				wantPixel(t, c, 6, 5, 1)
+				wantPixel(t, c, 8, 5, 1)
 				wantPixel(t, c, 10, 5, 0)
 			},
 		},
 		{
-			name:    "00FB scrolls by 4 physical pixels in hires",
+			name:    "00FB scrolls by 4 pixels in hires too",
 			op:      0x00FB,
 			variant: VariantSuperChip,
 			setup: func(t *testing.T, c *CPU) {
@@ -250,7 +250,7 @@ func TestExecute(t *testing.T) {
 			name:    "00DN scrolling moves content off the screen without wrapping",
 			op:      0x00D2,
 			variant: VariantXOChip,
-			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 1, 1) },
+			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 0, 1) },
 			check: func(t *testing.T, c *CPU) {
 				wantPixel(t, c, 10, 0, 0) // scrolled past the top, gone
 			},
@@ -267,7 +267,7 @@ func TestExecute(t *testing.T) {
 			variant: VariantSuperChip,
 			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 5, 1) },
 			check: func(t *testing.T, c *CPU) {
-				wantPixel(t, c, 10, 3, 1)
+				wantPixel(t, c, 10, 4, 1)
 				wantPixel(t, c, 10, 5, 0)
 			},
 		},
@@ -374,7 +374,7 @@ func TestExecute(t *testing.T) {
 
 		{
 			name: "5XY2 STOR saves VX-VY to memory in ascending order",
-			op:   0x5242, // X=2, Y=4
+			op:   0x5242, // X=2, Y=4, N=2 = STOR
 			setup: func(t *testing.T, c *CPU) {
 				c.V[2] = 0x11
 				c.V[3] = 0x22
@@ -390,7 +390,7 @@ func TestExecute(t *testing.T) {
 		},
 		{
 			name: "5XY2 STOR saves descending when X > Y",
-			op:   0x5422, // X=4, Y=2
+			op:   0x5422, // X=4, Y=2, N=2 = STOR
 			setup: func(t *testing.T, c *CPU) {
 				c.V[2] = 0x11
 				c.V[3] = 0x22
@@ -405,7 +405,7 @@ func TestExecute(t *testing.T) {
 		},
 		{
 			name: "5XY3 LOAD fills VX-VY from memory in ascending order",
-			op:   0x5242,
+			op:   0x5243, // X=2, Y=4, N=3 = LOAD
 			setup: func(t *testing.T, c *CPU) {
 				c.I = 0x400
 				setMem(t, c, 0x400, 0x11)
@@ -421,7 +421,7 @@ func TestExecute(t *testing.T) {
 		},
 		{
 			name: "5XY3 LOAD fills descending when X > Y",
-			op:   0x5422,
+			op:   0x5423,
 			setup: func(t *testing.T, c *CPU) {
 				c.I = 0x400
 				setMem(t, c, 0x400, 0x11)

@@ -15,13 +15,15 @@ func (c *CPU) Execute(op uint16) error {
 	case 0x0000:
 		switch op & 0x00F0 {
 		case 0x00C0:
-			if c.cfg.Scrolling {
-				return c.opScrollDown(n)
+			if !c.cfg.Scrolling {
+				return &UnknownOpcodeError{Op: op, PC: c.PC}
 			}
+			return c.opScrollDown(n)
 		case 0x00D0:
-			if c.cfg.Scrolling {
-				return c.opScrollUp(n)
+			if !c.cfg.Scrolling {
+				return &UnknownOpcodeError{Op: op, PC: c.PC}
 			}
+			return c.opScrollUp(n)
 		}
 		switch op & 0x0FFF {
 		case 0x00E0:
@@ -62,13 +64,9 @@ func (c *CPU) Execute(op uint16) error {
 		case 0x0000:
 			return c.opSeVxVy(x, y)
 		case 0x0002:
-			if c.cfg.TwoBitColorDepth {
-				return c.opStorRange(x, y)
-			}
+			return c.opStorRange(x, y)
 		case 0x0003:
-			if c.cfg.TwoBitColorDepth {
-				return c.opLoadRange(x, y)
-			}
+			return c.opLoadRange(x, y)
 		}
 	case 0x6000:
 		return c.opLdVxByte(x, nn)
@@ -196,10 +194,14 @@ func (c *CPU) skipIf(cond bool) {
 }
 
 func (c *CPU) opScrollDown(n byte) error {
+	c.display.ScrollDown(int(n))
+
 	return nil
 }
 
 func (c *CPU) opScrollUp(n byte) error {
+	c.display.ScrollUp(int(n))
+
 	return nil
 }
 
@@ -221,10 +223,14 @@ func (c *CPU) opRet() error {
 }
 
 func (c *CPU) opScrollRight() error {
+	c.display.ScrollRight(4)
+
 	return nil
 }
 
 func (c *CPU) opScrollLeft() error {
+	c.display.ScrollLeft(4)
+
 	return nil
 }
 
@@ -280,10 +286,45 @@ func (c *CPU) opSeVxVy(x, y byte) error {
 }
 
 func (c *CPU) opStorRange(x, y byte) error {
+	dist := int(x) - int(y)
+	step := 1
+	if dist > 0 {
+		step = -1
+	} else {
+		dist = -dist
+	}
+
+	for z := range dist + 1 {
+		reg := int(x) + z*step
+
+		if err := c.memory.Set(c.I+uint16(z), c.V[reg]); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 
 func (c *CPU) opLoadRange(x, y byte) error {
+	dist := int(x) - int(y)
+	step := 1
+	if dist > 0 {
+		step = -1
+	} else {
+		dist = -dist
+	}
+
+	for z := range dist + 1 {
+		reg := int(x) + z*step
+
+		val, err := c.memory.Get(c.I + uint16(z))
+		if err != nil {
+			return err
+		}
+
+		c.V[reg] = val
+	}
+
 	return nil
 }
 
