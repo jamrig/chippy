@@ -378,16 +378,16 @@ func (c *CPU) opXorVxVy(x, y byte) error {
 
 func (c *CPU) opAddVxVy(x, y byte) error {
 	res := int(c.V[x]) + int(c.V[y])
-	c.V[15] = byte(res >> 8)
 	c.V[x] = byte(res)
+	c.V[15] = byte(res >> 8)
 
 	return nil
 }
 
 func (c *CPU) opSubVxVy(x, y byte) error {
 	res := int(c.V[x]) - int(c.V[y]) + 0x100
-	c.V[15] = byte(res >> 8)
 	c.V[x] = byte(res)
+	c.V[15] = byte(res >> 8)
 
 	return nil
 }
@@ -398,16 +398,17 @@ func (c *CPU) opShrVx(x, y byte) error {
 		src = y
 	}
 
-	c.V[15] = c.V[src] & 1
-	c.V[x] = c.V[src] >> 1
+	v := c.V[src]
+	c.V[x] = v >> 1
+	c.V[15] = v & 1
 
 	return nil
 }
 
 func (c *CPU) opSubnVxVy(x, y byte) error {
 	res := int(c.V[y]) - int(c.V[x]) + 0x100
-	c.V[15] = byte(res >> 8)
 	c.V[x] = byte(res)
+	c.V[15] = byte(res >> 8)
 
 	return nil
 }
@@ -418,8 +419,9 @@ func (c *CPU) opShlVx(x, y byte) error {
 		src = y
 	}
 
-	c.V[15] = c.V[src] >> 7
-	c.V[x] = c.V[src] << 1
+	v := c.V[src]
+	c.V[x] = v << 1
+	c.V[15] = v >> 7
 
 	return nil
 }
@@ -457,6 +459,13 @@ func (c *CPU) opRnd(x, nn byte) error {
 }
 
 func (c *CPU) opDrw(x, y, n byte) error {
+	if c.cfg.Quirks.DisplayWait && c.drewThisFrame {
+		c.PC -= 2
+		return nil
+	}
+
+	c.drewThisFrame = true
+
 	rows := n
 	width := 8
 

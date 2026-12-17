@@ -809,6 +809,96 @@ func TestExecute(t *testing.T) {
 				wantReg(t, c, 15, 0)
 			},
 		},
+		// --- VF as operand: the write-order cases (result first, flag second) ---
+
+		{
+			name: "8F04 ADD with VF as VX keeps the carry flag",
+			op:   0x8F04, // X=15: VX and VF are the same cell
+			setup: func(t *testing.T, c *CPU) {
+				c.V[15] = 0xFF
+				c.V[0] = 0x01
+			},
+			check: func(t *testing.T, c *CPU) {
+				wantReg(t, c, 15, 1) // carry, not the result byte 0x00
+			},
+		},
+		{
+			name: "80F4 ADD with VF as VY reads it before writing",
+			op:   0x80F4, // Y=15
+			setup: func(t *testing.T, c *CPU) {
+				c.V[0] = 0x01
+				c.V[15] = 0xFF
+			},
+			check: func(t *testing.T, c *CPU) {
+				wantReg(t, c, 0, 0x00)
+				wantReg(t, c, 15, 1)
+			},
+		},
+		{
+			name: "8F05 SUB with VF as VX keeps the no-borrow flag",
+			op:   0x8F05,
+			setup: func(t *testing.T, c *CPU) {
+				c.V[15] = 0x10
+				c.V[0] = 0x04
+			},
+			check: func(t *testing.T, c *CPU) {
+				wantReg(t, c, 15, 1) // flag, not the result byte 0x0C
+			},
+		},
+		{
+			name: "8F07 SUBN with VF as VX keeps the borrow flag",
+			op:   0x8F07,
+			setup: func(t *testing.T, c *CPU) {
+				c.V[15] = 0x10
+				c.V[0] = 0x04
+			},
+			check: func(t *testing.T, c *CPU) {
+				wantReg(t, c, 15, 0) // flag, not the result byte 0xF4
+			},
+		},
+		{
+			name: "80F6 SHR with VF as VY reads it before the flag write",
+			op:   0x80F6, // X=0, Y=15, VIP shifts VY
+			setup: func(t *testing.T, c *CPU) {
+				c.V[0] = 0xFF // sentinel: must be overwritten by VY's shift
+				c.V[15] = 0x10
+			},
+			check: func(t *testing.T, c *CPU) {
+				wantReg(t, c, 0, 0x08) // V[15]>>1, not flag>>1
+				wantReg(t, c, 15, 0)
+			},
+		},
+		{
+			name: "80FE SHL with VF as VY reads it before the flag write",
+			op:   0x80FE, // X=0, Y=15, VIP shifts VY
+			setup: func(t *testing.T, c *CPU) {
+				c.V[0] = 0xFF // sentinel
+				c.V[15] = 0x10
+			},
+			check: func(t *testing.T, c *CPU) {
+				wantReg(t, c, 0, 0x20) // V[15]<<1, not flag<<1
+				wantReg(t, c, 15, 0)
+			},
+		},
+		{
+			name:   "8F06 SHR in place with VF as VX: flag wins over the result",
+			op:     0x8F06, // X=15
+			quirks: &Quirks{ShiftInPlace: true},
+			setup:  func(t *testing.T, c *CPU) { c.V[15] = 0x03 }, // result 0x01, flag 1
+			check: func(t *testing.T, c *CPU) {
+				wantReg(t, c, 15, 1) // both nonzero — only order makes this 1
+			},
+		},
+		{
+			name:   "8F0E SHL in place with VF as VX: flag wins over the result",
+			op:     0x8F0E, // X=15
+			quirks: &Quirks{ShiftInPlace: true},
+			setup:  func(t *testing.T, c *CPU) { c.V[15] = 0x80 }, // result 0x00, flag 1
+			check: func(t *testing.T, c *CPU) {
+				wantReg(t, c, 15, 1)
+			},
+		},
+
 		{
 			name:    "8XY8 is not a valid instruction",
 			op:      0x8238,

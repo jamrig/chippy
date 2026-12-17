@@ -12,15 +12,17 @@ type CPU struct {
 	memory  *Memory
 	stack   *Stack
 	display *Display
+	// display
+	drewThisFrame bool
 	// input
 	Keys    [16]bool
 	WaitKey *byte
+	Halted  bool
 	// audio
 	Pattern [16]byte
 	Pitch   byte
 	// config
-	cfg    *Config
-	Halted bool
+	cfg *Config
 }
 
 func NewCPU(
@@ -31,6 +33,7 @@ func NewCPU(
 		display: display,
 		cfg:     cfg,
 		Pitch:   64,
+		PC:      0x200,
 	}
 }
 
@@ -46,7 +49,7 @@ func (c *CPU) Fetch() (uint16, error) {
 }
 
 func (c *CPU) Cycle() error {
-	if c.WaitKey != nil {
+	if c.Halted || c.WaitKey != nil {
 		return nil
 	}
 
@@ -59,6 +62,8 @@ func (c *CPU) Cycle() error {
 }
 
 func (c *CPU) TickTimers() {
+	c.drewThisFrame = false
+
 	if c.DT > 0 {
 		c.DT--
 	}
