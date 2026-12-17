@@ -7,3 +7,5 @@ A VIP-CHIP-8, SUPER-CHIP and XO-CHIP emulator written in Go with an Ebiten front
 - Pitch (missing frontend only)
 - Custom waveforms (missing frontend only)
 - Persistent flags (no saving to disk)
+- 2 bit color (missing frontend + display)
+- Dual plane (missing frontend + display)
