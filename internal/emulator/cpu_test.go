@@ -194,12 +194,12 @@ func TestExecute(t *testing.T) {
 		// --- 00Cx/00Dx/00FB/00FC: scrolling (S-CHIP 1.1+, 00DN: XO only) ---
 
 		{
-			name:    "00CN scrolls the display down by N pixels",
+			name:    "00CN scrolls the display down by N logical pixels (modern S-CHIP)",
 			op:      0x00C2,
 			variant: VariantSuperChip,
 			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 5, 1) },
 			check: func(t *testing.T, c *CPU) {
-				wantPixel(t, c, 10, 6, 1) // 2 physical = 1 logical row (half-pixel scroll)
+				wantPixel(t, c, 10, 7, 1) // 2 logical = 4 physical rows
 				wantPixel(t, c, 10, 5, 0)
 			},
 		},
@@ -209,27 +209,27 @@ func TestExecute(t *testing.T) {
 			variant: VariantXOChip,
 			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 5, 1) },
 			check: func(t *testing.T, c *CPU) {
-				wantPixel(t, c, 10, 4, 1)
+				wantPixel(t, c, 10, 3, 1)
 				wantPixel(t, c, 10, 5, 0)
 			},
 		},
 		{
-			name:    "00FB scrolls the display right by 4 pixels",
+			name:    "00FB scrolls the display right by 4 logical pixels",
 			op:      0x00FB,
 			variant: VariantSuperChip,
 			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 5, 1) },
 			check: func(t *testing.T, c *CPU) {
-				wantPixel(t, c, 12, 5, 1) // 4 physical = 2 logical columns
+				wantPixel(t, c, 14, 5, 1) // 4 logical = 8 physical columns
 				wantPixel(t, c, 10, 5, 0)
 			},
 		},
 		{
-			name:    "00FC scrolls the display left by 4 pixels",
+			name:    "00FC scrolls the display left by 4 logical pixels",
 			op:      0x00FC,
 			variant: VariantSuperChip,
 			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 5, 1) },
 			check: func(t *testing.T, c *CPU) {
-				wantPixel(t, c, 8, 5, 1)
+				wantPixel(t, c, 6, 5, 1)
 				wantPixel(t, c, 10, 5, 0)
 			},
 		},
@@ -250,7 +250,7 @@ func TestExecute(t *testing.T) {
 			name:    "00DN scrolling moves content off the screen without wrapping",
 			op:      0x00D2,
 			variant: VariantXOChip,
-			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 0, 1) },
+			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 1, 1) },
 			check: func(t *testing.T, c *CPU) {
 				wantPixel(t, c, 10, 0, 0) // scrolled past the top, gone
 			},
@@ -267,7 +267,7 @@ func TestExecute(t *testing.T) {
 			variant: VariantSuperChip,
 			setup:   func(t *testing.T, c *CPU) { setPixel(t, c, 10, 5, 1) },
 			check: func(t *testing.T, c *CPU) {
-				wantPixel(t, c, 10, 4, 1)
+				wantPixel(t, c, 10, 3, 1)
 				wantPixel(t, c, 10, 5, 0)
 			},
 		},
@@ -1063,6 +1063,7 @@ func TestExecute(t *testing.T) {
 			name:    "DXYN wraps around the hires right edge when Clipping is off",
 			op:      0xD011, // DRW V0, V1, 1
 			variant: VariantSuperChip,
+			quirks:  &Quirks{ShiftInPlace: true, JumpWithVX: true}, // Clipping off
 			setup: func(t *testing.T, c *CPU) {
 				c.display.Hires = true
 				c.V[0] = 124
@@ -1097,7 +1098,7 @@ func TestExecute(t *testing.T) {
 		{
 			name:    "DXYN clips at the hires bottom edge when Clipping is on",
 			op:      0xD012, // DRW V0, V1, 2
-			variant: VariantXOChip,
+			variant: VariantSuperChip,
 			setup: func(t *testing.T, c *CPU) {
 				c.display.Hires = true
 				c.V[0] = 0
@@ -1155,7 +1156,7 @@ func TestExecute(t *testing.T) {
 		{
 			name:    "DXY0 clips at the right edge when Clipping is on",
 			op:      0xD010,
-			variant: VariantXOChip,
+			variant: VariantSuperChip,
 			setup: func(t *testing.T, c *CPU) {
 				c.V[0] = 56 // 16-wide sprite: columns 56-71, 64+ clipped
 				c.V[1] = 0
@@ -1174,6 +1175,7 @@ func TestExecute(t *testing.T) {
 			name:    "DXY0 wraps around the hires right edge when Clipping is off",
 			op:      0xD010,
 			variant: VariantSuperChip,
+			quirks:  &Quirks{ShiftInPlace: true, JumpWithVX: true}, // Clipping off
 			setup: func(t *testing.T, c *CPU) {
 				c.display.Hires = true
 				c.V[0] = 124 // columns 124-139: 124-127 drawn, 0-3 wrapped

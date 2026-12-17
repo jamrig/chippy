@@ -70,6 +70,7 @@ func GetConfigForVariant(variant Variant) *Config {
 			Quirks: Quirks{
 				ShiftInPlace: true,
 				JumpWithVX:   true,
+				Clipping:     true,
 			},
 		}
 	case VariantXOChip:
@@ -86,9 +87,7 @@ func GetConfigForVariant(variant Variant) *Config {
 			ExtendedMemory:   true,
 			ExtendedSprites:  true,
 			Quirks: Quirks{
-				ShiftInPlace: true,
-				JumpWithVX:   true,
-				Clipping:     true,
+				MemoryIncrement: true,
 			},
 		}
 	}

@@ -126,37 +126,56 @@ func (d *Display) DrawSprite(x, y int, data []byte, width int) bool {
 }
 
 func (d *Display) ScrollDown(n int) {
-	for y := displayHeight - 1; y >= n; y-- {
-		copy(d.Pixels[y][:], d.Pixels[y-n][:])
+	rows := n
+	if !d.Hires {
+		rows = n * 2
 	}
 
-	for y := range n {
+	for y := displayHeight - 1; y >= rows; y-- {
+		copy(d.Pixels[y][:], d.Pixels[y-rows][:])
+	}
+	for y := range rows {
 		clear(d.Pixels[y][:])
 	}
 }
 
 func (d *Display) ScrollUp(n int) {
-	for y := range displayHeight - n {
-		copy(d.Pixels[y][:], d.Pixels[y+n][:])
+	rows := n
+	if !d.Hires {
+		rows = n * 2
 	}
 
-	for y := displayHeight - n; y < displayHeight; y++ {
+	for y := range displayHeight - rows {
+		copy(d.Pixels[y][:], d.Pixels[y+rows][:])
+	}
+
+	for y := displayHeight - rows; y < displayHeight; y++ {
 		clear(d.Pixels[y][:])
 	}
 }
 
 func (d *Display) ScrollRight(n int) {
+	cols := n
+	if !d.Hires {
+		cols = n * 2
+	}
+
 	for y := range displayHeight {
 		row := d.Pixels[y][:]
-		copy(row[n:], row[:displayWidth-n])
-		clear(row[:n])
+		copy(row[cols:], row[:displayWidth-cols])
+		clear(row[:cols])
 	}
 }
 
 func (d *Display) ScrollLeft(n int) {
+	cols := n
+	if !d.Hires {
+		cols = n * 2
+	}
+
 	for y := range displayHeight {
 		row := d.Pixels[y][:]
-		copy(row, row[n:])
-		clear(row[displayWidth-n:])
+		copy(row, row[cols:])
+		clear(row[displayWidth-cols:])
 	}
 }
